@@ -98,6 +98,7 @@
         </div>
       </div>
     </header>
+
     <!-- Initial Prompt Placeholder (Shown before date selection) -->
     <div id="emptyState" class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center shadow-sm">
       <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -107,6 +108,45 @@
       <p class="text-sm text-slate-500 max-w-md mx-auto">
         Choose the initial week's start date in the top bar to generate the 20-week schedule, calculate month-wise totals, and compute profit percentages.
       </p>
+    </div>
+
+    <!-- Summary Metric Cards (Shown once date is selected) -->
+    <div id="summaryCards" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Card 1: Total Paid (1 Chit) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">TOTAL PAID (1 CHIT)</span>
+          <div id="cardTotal1" class="text-2xl sm:text-3xl font-black text-slate-900 mono-num mt-1">₹0</div>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 font-medium">Full 20-week installment sum</p>
+      </div>
+
+      <!-- Card 2: Total Paid (N Chits) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <span id="cardLabelTotalN" class="text-xs font-bold uppercase tracking-wider text-slate-500">TOTAL PAID (1 CHIT)</span>
+          <div id="cardTotalN" class="text-2xl sm:text-3xl font-black text-slate-900 mono-num mt-1">₹0</div>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 font-medium">Accumulated total for all chits</p>
+      </div>
+
+      <!-- Card 3: Net Profit (1 Chit) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">NET PROFIT (1 CHIT)</span>
+          <div id="cardProfit1" class="text-2xl sm:text-3xl font-black text-blue-700 mono-num mt-1">₹0</div>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 font-medium">Last prize minus total paid</p>
+      </div>
+
+      <!-- Card 4: Net Profit (N Chits) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <span id="cardLabelProfitN" class="text-xs font-bold uppercase tracking-wider text-blue-600">NET PROFIT (1 CHIT)</span>
+          <div id="cardProfitN" class="text-2xl sm:text-3xl font-black text-blue-700 mono-num mt-1">₹0</div>
+        </div>
+        <p class="text-xs text-slate-500 mt-3 font-medium">Total dividend profit realized</p>
+      </div>
     </div>
 
     <!-- Main Schedule Table (Hidden until date is picked) -->
@@ -229,6 +269,7 @@
       exportCsvBtn: document.getElementById('exportCsvBtn'),
       resetBtn: document.getElementById('resetBtn'),
       emptyState: document.getElementById('emptyState'),
+      summaryCards: document.getElementById('summaryCards'),
       tableWrapper: document.getElementById('tableWrapper'),
       badgeNumChits: document.getElementById('badgeNumChits'),
       tableBody: document.getElementById('tableBody'),
@@ -238,6 +279,12 @@
       footProfitN: document.getElementById('footProfitN'),
       footProfitPct1: document.getElementById('footProfitPct1'),
       footProfitPctN: document.getElementById('footProfitPctN'),
+      cardTotal1: document.getElementById('cardTotal1'),
+      cardTotalN: document.getElementById('cardTotalN'),
+      cardProfit1: document.getElementById('cardProfit1'),
+      cardProfitN: document.getElementById('cardProfitN'),
+      cardLabelTotalN: document.getElementById('cardLabelTotalN'),
+      cardLabelProfitN: document.getElementById('cardLabelProfitN'),
       toast: document.getElementById('toast'),
       toastMsg: document.getElementById('toastMsg')
     };
@@ -252,6 +299,11 @@
     // Format Date: 24-Jul-2026
     function formatDate(date) {
       return `${date.getDate()}-${MONTHS[date.getMonth()]}-${date.getFullYear()}`;
+    }
+
+    // Helper: format currency with Indian numbering commas
+    function formatCurrency(num) {
+      return '₹' + Number(num).toLocaleString('en-IN');
     }
 
     // Profit & Loss Formatter: amount (%)
@@ -327,14 +379,16 @@
     function render() {
       if (!state.startDate) {
         DOM.emptyState.classList.remove('hidden');
+        DOM.summaryCards.classList.add('hidden');
         DOM.tableWrapper.classList.add('hidden');
         DOM.exportCsvBtn.disabled = true;
         DOM.editToggleBtn.disabled = true;
         return;
       }
 
-      // Show table, hide placeholder
+      // Show table & cards, hide placeholder
       DOM.emptyState.classList.add('hidden');
+      DOM.summaryCards.classList.remove('hidden');
       DOM.tableWrapper.classList.remove('hidden');
       DOM.exportCsvBtn.disabled = false;
       DOM.editToggleBtn.disabled = false;
@@ -344,9 +398,11 @@
 
       const { schedule, totalPaid1, totalPaidN } = data;
 
-      // Update Chit badge and input
+      // Update Chit badge, input, and card labels
       DOM.badgeNumChits.textContent = state.numChits;
       DOM.numChitsInput.value = state.numChits;
+      DOM.cardLabelTotalN.textContent = `TOTAL PAID (${state.numChits} CHIT${state.numChits > 1 ? 'S' : ''})`;
+      DOM.cardLabelProfitN.textContent = `NET PROFIT (${state.numChits} CHIT${state.numChits > 1 ? 'S' : ''})`;
 
       let html = '';
       let finalPrize1 = 0;
@@ -426,7 +482,7 @@
         });
       }
 
-      // Update Footers: Totals and Net Profit (Blue)
+      // Update Footers & Summary Cards: Totals and Net Profit
       const netProfit1 = finalPrize1 - totalPaid1;
       const netProfitN = finalPrizeN - totalPaidN;
 
@@ -437,6 +493,12 @@
 
       DOM.footProfitPct1.innerHTML = renderProfitPercentage(finalPrize1, totalPaid1);
       DOM.footProfitPctN.innerHTML = renderProfitPercentage(finalPrizeN, totalPaidN);
+
+      // Populate Metric Cards
+      DOM.cardTotal1.textContent = formatCurrency(totalPaid1);
+      DOM.cardTotalN.textContent = formatCurrency(totalPaidN);
+      DOM.cardProfit1.textContent = formatCurrency(netProfit1);
+      DOM.cardProfitN.textContent = formatCurrency(netProfitN);
     }
 
     // In-place live calculations to preserve cursor & input focus during typing
@@ -482,6 +544,14 @@
 
       DOM.footProfitPct1.innerHTML = renderProfitPercentage(finalPrize1, totalPaid1);
       DOM.footProfitPctN.innerHTML = renderProfitPercentage(finalPrizeN, totalPaidN);
+
+      // Update Metric Cards
+      DOM.cardTotal1.textContent = formatCurrency(totalPaid1);
+      DOM.cardTotalN.textContent = formatCurrency(totalPaidN);
+      DOM.cardProfit1.textContent = formatCurrency(netProfit1);
+      DOM.cardProfitN.textContent = formatCurrency(netProfitN);
+      DOM.cardLabelTotalN.textContent = `TOTAL PAID (${state.numChits} CHIT${state.numChits > 1 ? 'S' : ''})`;
+      DOM.cardLabelProfitN.textContent = `NET PROFIT (${state.numChits} CHIT${state.numChits > 1 ? 'S' : ''})`;
     }
 
     // Event Listeners
