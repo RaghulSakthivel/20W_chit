@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20-Week Chit Schedule Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap');
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+    }
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .sheet-table th, .sheet-table td {
+      border: 1px solid #111827;
+    }
+    .table-container::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-container::-webkit-scrollbar-thumb {
+      background-color: #94a3b8;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="text-slate-900 p-3 sm:p-6 lg:p-8 min-h-screen">
+
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- Top Control Bar (Single-Screen) -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-300 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      
+      <!-- Title -->
+      <div class="flex items-center gap-3">
+        <span class="p-2.5 bg-emerald-600 text-white rounded-xl shadow-sm flex items-center justify-center">
+          <i class="fa-solid fa-table-cells text-lg"></i>
+        </span>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">20-Week Chit Schedule</h1>
+          <p class="text-xs text-slate-500 font-medium">Select a start date to generate the schedule & month groupings</p>
+        </div>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+        <!-- Start Date Input -->
+        <div class="flex flex-col">
+          <label for="startDateInput" class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <i class="fa-regular fa-calendar-days text-emerald-600 mr-1"></i> Starting Date
+          </label>
+          <input type="date" id="startDateInput"
+            class="px-3 py-2 bg-slate-50 border-2 border-emerald-500 rounded-lg font-semibold text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        </div>
+
+        <!-- Dynamic Chits Stepper (Defaults to 1) -->
+        <div class="flex flex-col">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            <i class="fa-solid fa-layer-group text-emerald-600 mr-1"></i> No. of Chits
+          </label>
+          <div class="flex items-center">
+            <button id="decChitsBtn" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-l-lg border border-r-0 border-slate-300 text-sm transition">-</button>
+            <input type="number" id="numChitsInput" min="1" max="100" value="1" readonly
+              class="w-14 text-center py-2 bg-white border-y border-slate-300 font-extrabold text-slate-900 text-sm focus:outline-none">
+            <button id="incChitsBtn" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-r-lg border border-l-0 border-slate-300 text-sm transition">+</button>
+          </div>
+        </div>
+
+        <!-- Edit Table Values Button -->
+        <div class="flex flex-col justify-end">
+          <label class="text-xs text-transparent mb-1 hidden sm:block">Edit</label>
+          <button id="editToggleBtn" disabled
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 text-amber-900 text-sm font-semibold transition active:scale-95 shadow-sm">
+            <i class="fa-solid fa-pen-to-square text-amber-600" id="editIcon"></i> 
+            <span id="editBtnText">Edit Values</span>
+          </button>
+        </div>
+
+        <!-- Export CSV Button -->
+        <div class="flex flex-col justify-end">
+          <label class="text-xs text-transparent mb-1 hidden sm:block">Action</label>
+          <button id="exportCsvBtn" disabled
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold transition active:scale-95 shadow-sm">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+          </button>
+        </div>
+
+        <!-- Reset Button -->
+        <div class="flex flex-col justify-end">
+          <label class="text-xs text-transparent mb-1 hidden sm:block">Reset</label>
+          <button id="resetBtn"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition active:scale-95 shadow-sm">
+            <i class="fa-solid fa-rotate-left text-slate-500"></i> Reset
+          </button>
+        </div>
+      </div>
+    </header>
+    <!-- Initial Prompt Placeholder (Shown before date selection) -->
+    <div id="emptyState" class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center shadow-sm">
+      <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i class="fa-regular fa-calendar-plus text-2xl"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800 mb-1">Please select a Starting Date</h3>
+      <p class="text-sm text-slate-500 max-w-md mx-auto">
+        Choose the initial week's start date in the top bar to generate the 20-week schedule, calculate month-wise totals, and compute profit percentages.
+      </p>
+    </div>
+
+    <!-- Main Schedule Table (Hidden until date is picked) -->
+    <div id="tableWrapper" class="hidden bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+      <div class="overflow-x-auto table-container p-4 sm:p-6">
+        <table class="w-full text-center border-collapse sheet-table text-sm sm:text-base font-medium min-w-[960px]">
+          
+          <!-- Table Header -->
+          <thead>
+            <tr class="bg-white text-slate-900 font-bold">
+              <th class="py-2.5 px-2 w-12 bg-slate-50">S No</th>
+              <th class="py-2.5 px-3 w-32 bg-slate-50">Day</th>
+              
+              <!-- 1 Chit Base Columns -->
+              <th class="py-2.5 px-3 w-24 bg-slate-50">Amount</th>
+              <th class="py-2.5 px-3 w-28 bg-slate-50">Prize</th>
+              <th class="py-2.5 px-2 min-w-[135px] bg-slate-50 text-xs uppercase tracking-wide">Profit (Amt / %)</th>
+              
+              <!-- Month Group Columns -->
+              <th colspan="2" class="py-2.5 px-4 bg-slate-100 text-xs uppercase tracking-wider font-extrabold border-x-2 border-black">
+                Month Total
+              </th>
+              
+              <!-- N Chits Columns with Red Circular Badge -->
+              <th class="py-2.5 px-3 w-28 bg-slate-50 relative">
+                Amount
+                <!-- Red Circle Indicator exactly matching reference -->
+                <div id="badgeNumChits" class="absolute -top-3.5 left-1/2 transform -translate-x-1/2 w-6 h-6 rounded-full border-2 border-red-600 text-red-600 font-black text-xs flex items-center justify-center bg-white shadow-sm z-10">
+                  1
+                </div>
+              </th>
+              <th class="py-2.5 px-3 w-28 bg-slate-50">Prize</th>
+              <th class="py-2.5 px-2 min-w-[135px] bg-slate-50 text-xs uppercase tracking-wide">Profit (Amt / %)</th>
+            </tr>
+          </thead>
+          <!-- Dynamic Table Rows -->
+          <tbody id="tableBody" class="text-slate-900 font-medium">
+            <!-- Dynamically populated rows -->
+          </tbody>
+
+          <!-- Table Footer matching reference -->
+          <tfoot class="font-bold border-t-2 border-black bg-white">
+            <!-- Row 1: Total Paid -->
+            <tr>
+              <td colspan="2" class="border-transparent"></td>
+              <td id="footTotal1" class="py-2.5 px-3 mono-num text-lg border border-black bg-slate-50">0</td>
+              <td colspan="4" class="border-transparent"></td>
+              <td id="footTotalN" class="py-2.5 px-3 mono-num text-lg border border-black bg-slate-50">0</td>
+              <td colspan="2" class="border-transparent"></td>
+            </tr>
+            <!-- Row 2: Net Profit & Net Profit % -->
+            <tr>
+              <td colspan="2" class="border-transparent text-right pr-3 text-blue-600 text-base font-bold">Profit</td>
+              <td id="footProfit1" class="py-2 px-3 mono-num text-lg text-blue-700 border border-black bg-blue-50/50">0</td>
+              <td class="border-transparent"></td>
+              <td id="footProfitPct1" class="py-2 px-2 mono-num text-sm border border-black bg-emerald-50/50">0%</td>
+              <td colspan="2" class="border-transparent"></td>
+              <td class="py-2 px-3 text-right pr-3 text-blue-600 text-base font-bold border-transparent">Profit</td>
+              <td id="footProfitN" class="py-2 px-3 mono-num text-lg text-blue-700 border border-black bg-blue-50/50">0</td>
+              <td id="footProfitPctN" class="py-2 px-2 mono-num text-sm border border-black bg-emerald-50/50">0%</td>
+            </tr>
+          </tfoot>
+
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Subtle Notification Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-2 text-sm z-50">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMsg">Updated</span>
+  </div>
+  <script>
+    // 20-week base data mapped from the reference sheet
+    const BASE_DATA = [
+      { sNo: 1, amount: 1000, prize: 'Company' },
+      { sNo: 2, amount: 725, prize: 14000 },
+      { sNo: 3, amount: 735, prize: 14200 },
+      { sNo: 4, amount: 745, prize: 14400 },
+      { sNo: 5, amount: 755, prize: 14600 },
+      { sNo: 6, amount: 785, prize: 15200 },
+      { sNo: 7, amount: 795, prize: 15400 },
+      { sNo: 8, amount: 815, prize: 15800 },
+      { sNo: 9, amount: 825, prize: 16000 },
+      { sNo: 10, amount: 835, prize: 16200 },
+      { sNo: 11, amount: 845, prize: 16400 },
+      { sNo: 12, amount: 855, prize: 16600 },
+      { sNo: 13, amount: 855, prize: 16600 },
+      { sNo: 14, amount: 855, prize: 16600 },
+      { sNo: 15, amount: 865, prize: 16800 },
+      { sNo: 16, amount: 875, prize: 17000 },
+      { sNo: 17, amount: 895, prize: 17400 },
+      { sNo: 18, amount: 915, prize: 17800 },
+      { sNo: 19, amount: 995, prize: 19400 },
+      { sNo: 20, amount: 999, prize: 19480 }
+    ];
+
+    const BASE_TOTAL_PAID = BASE_DATA.reduce((acc, curr) => acc + curr.amount, 0); // 16969
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    // Application State
+    let state = {
+      startDate: null,
+      numChits: 1,
+      isEditing: false,
+      chitData: JSON.parse(JSON.stringify(BASE_DATA))
+    };
+
+    // DOM Elements
+    const DOM = {
+      startDateInput: document.getElementById('startDateInput'),
+      numChitsInput: document.getElementById('numChitsInput'),
+      decChitsBtn: document.getElementById('decChitsBtn'),
+      incChitsBtn: document.getElementById('incChitsBtn'),
+      editToggleBtn: document.getElementById('editToggleBtn'),
+      editBtnText: document.getElementById('editBtnText'),
+      editIcon: document.getElementById('editIcon'),
+      exportCsvBtn: document.getElementById('exportCsvBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      emptyState: document.getElementById('emptyState'),
+      tableWrapper: document.getElementById('tableWrapper'),
+      badgeNumChits: document.getElementById('badgeNumChits'),
+      tableBody: document.getElementById('tableBody'),
+      footTotal1: document.getElementById('footTotal1'),
+      footTotalN: document.getElementById('footTotalN'),
+      footProfit1: document.getElementById('footProfit1'),
+      footProfitN: document.getElementById('footProfitN'),
+      footProfitPct1: document.getElementById('footProfitPct1'),
+      footProfitPctN: document.getElementById('footProfitPctN'),
+      toast: document.getElementById('toast'),
+      toastMsg: document.getElementById('toastMsg')
+    };
+
+    function showToast(msg) {
+      DOM.toastMsg.textContent = msg;
+      DOM.toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        DOM.toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+    // Format Date: 24-Jul-2026
+    function formatDate(date) {
+      return `${date.getDate()}-${MONTHS[date.getMonth()]}-${date.getFullYear()}`;
+    }
+
+    // Profit & Loss Formatter: amount (%)
+    // Positive values -> Bold Green (+amount (+X.XX%)), Negative values -> Bold Red (-amount (-X.XX%))
+    function renderProfitPercentage(prize, totalPaid) {
+      if (typeof prize !== 'number') {
+        return `<span class="text-slate-400 font-semibold">—</span>`;
+      }
+      const diff = prize - totalPaid;
+      const pct = ((diff / totalPaid) * 100).toFixed(2);
+      const absDiff = Math.abs(diff);
+
+      if (diff > 0) {
+        return `<span class="text-emerald-700 font-bold whitespace-nowrap">+${absDiff} (+${pct}%)</span>`;
+      } else if (diff < 0) {
+        return `<span class="text-rose-600 font-bold whitespace-nowrap">-${absDiff} (${pct}%)</span>`;
+      }
+      return `<span class="text-slate-700 font-bold whitespace-nowrap">0 (0.00%)</span>`;
+    }
+
+    function calculateSchedule() {
+      if (!state.startDate) return null;
+
+      const [y, m, d] = state.startDate.split('-').map(Number);
+      const start = new Date(y, m - 1, d);
+
+      const totalPaid1 = state.chitData.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+      const totalPaidN = totalPaid1 * state.numChits;
+
+      // Generate week rows
+      const schedule = state.chitData.map((item, index) => {
+        const currentDate = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (index * 7));
+        const numPrize = typeof item.prize === 'number' ? item.prize : (item.prize === 'Company' ? 'Company' : Number(item.prize) || item.prize);
+        return {
+          sNo: item.sNo,
+          dateStr: formatDate(currentDate),
+          monthKey: `${currentDate.getFullYear()}-${currentDate.getMonth()}`,
+          amount1: Number(item.amount) || 0,
+          prize1: numPrize,
+          amountN: (Number(item.amount) || 0) * state.numChits,
+          prizeN: typeof numPrize === 'number' ? numPrize * state.numChits : numPrize
+        };
+      });
+
+      // Group consecutive rows falling into the same calendar month
+      let currentGroup = null;
+      let monthColorToggle = 0;
+
+      schedule.forEach((row, i) => {
+        if (!currentGroup || currentGroup.key !== row.monthKey) {
+          currentGroup = {
+            key: row.monthKey,
+            startIndex: i,
+            count: 1,
+            sum1: row.amount1,
+            sumN: row.amountN,
+            colorClass: monthColorToggle % 2 === 0 ? 'bg-[#97c482]' : 'bg-white' // Soft Green vs White
+          };
+          row.isGroupStart = true;
+          row.group = currentGroup;
+          monthColorToggle++;
+        } else {
+          currentGroup.count++;
+          currentGroup.sum1 += row.amount1;
+          currentGroup.sumN += row.amountN;
+          row.isGroupStart = false;
+          row.group = currentGroup;
+        }
+      });
+
+      return { schedule, totalPaid1, totalPaidN };
+    }
+    function render() {
+      if (!state.startDate) {
+        DOM.emptyState.classList.remove('hidden');
+        DOM.tableWrapper.classList.add('hidden');
+        DOM.exportCsvBtn.disabled = true;
+        DOM.editToggleBtn.disabled = true;
+        return;
+      }
+
+      // Show table, hide placeholder
+      DOM.emptyState.classList.add('hidden');
+      DOM.tableWrapper.classList.remove('hidden');
+      DOM.exportCsvBtn.disabled = false;
+      DOM.editToggleBtn.disabled = false;
+
+      const data = calculateSchedule();
+      if (!data) return;
+
+      const { schedule, totalPaid1, totalPaidN } = data;
+
+      // Update Chit badge and input
+      DOM.badgeNumChits.textContent = state.numChits;
+      DOM.numChitsInput.value = state.numChits;
+
+      let html = '';
+      let finalPrize1 = 0;
+      let finalPrizeN = 0;
+
+      schedule.forEach((row, idx) => {
+        if (idx === schedule.length - 1) {
+          finalPrize1 = typeof row.prize1 === 'number' ? row.prize1 : 0;
+          finalPrizeN = typeof row.prizeN === 'number' ? row.prizeN : 0;
+        }
+
+        const isWeek1 = row.sNo === 1;
+        const yellowCompanyBg = isWeek1 ? 'bg-[#fff033] font-bold' : '';
+
+        html += `<tr id="row-${idx}" class="${row.group.colorClass} hover:brightness-95 transition-all">`;
+        
+        // S No & Day
+        html += `<td class="py-2 px-2 border border-black">${row.sNo}</td>`;
+        html += `<td class="py-2 px-3 border border-black whitespace-nowrap">${row.dateStr}</td>`;
+        
+        // 1 Chit: Amount, Prize, Profit % (with Inline Editing mode)
+        if (state.isEditing) {
+          html += `<td class="p-1 border border-black mono-num">
+            <input type="number" min="0" value="${row.amount1}" data-index="${idx}" data-field="amount" 
+              class="w-full text-center py-1 px-1 rounded border border-amber-400 bg-white font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm cell-edit-input">
+          </td>`;
+          
+          if (isWeek1) {
+            html += `<td class="p-1 border border-black mono-num ${yellowCompanyBg}">
+              <input type="text" value="${row.prize1}" data-index="${idx}" data-field="prize" 
+                class="w-full text-center py-1 px-1 rounded border border-amber-400 bg-yellow-100 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm cell-edit-input">
+            </td>`;
+          } else {
+            html += `<td class="p-1 border border-black mono-num">
+              <input type="number" min="0" value="${row.prize1}" data-index="${idx}" data-field="prize" 
+                class="w-full text-center py-1 px-1 rounded border border-amber-400 bg-white font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm cell-edit-input">
+            </td>`;
+          }
+        } else {
+          html += `<td class="py-2 px-2 border border-black mono-num">${row.amount1}</td>`;
+          html += `<td class="py-2 px-2 border border-black mono-num ${yellowCompanyBg}">${row.prize1}</td>`;
+        }
+
+        html += `<td class="col-profit-1 py-2 px-1 border border-black mono-num text-xs sm:text-sm bg-inherit">${renderProfitPercentage(row.prize1, totalPaid1)}</td>`;
+        
+        // Month Group Columns (Rendered only on group start with rowspan)
+        if (row.isGroupStart) {
+          html += `<td id="mgroup-1-${row.group.key}" rowspan="${row.group.count}" class="col-msum-1 py-2 px-3 border border-black align-middle mono-num font-bold text-base bg-inherit">${row.group.sum1}</td>`;
+          html += `<td id="mgroup-n-${row.group.key}" rowspan="${row.group.count}" class="col-msum-n py-2 px-3 border border-black align-middle mono-num font-bold text-base bg-inherit">${row.group.sumN}</td>`;
+        }
+
+        // N Chits: Amount, Prize, Profit %
+        html += `<td class="col-amount-n py-2 px-2 border border-black mono-num font-bold">${row.amountN}</td>`;
+        html += `<td class="col-prize-n py-2 px-2 border border-black mono-num ${yellowCompanyBg}">${row.prizeN}</td>`;
+        html += `<td class="col-profit-n py-2 px-1 border border-black mono-num text-xs sm:text-sm bg-inherit">${renderProfitPercentage(row.prizeN, totalPaidN)}</td>`;
+        
+        html += `</tr>`;
+      });
+
+      DOM.tableBody.innerHTML = html;
+
+      // Attach input listeners for live editing without destroying DOM focus
+      if (state.isEditing) {
+        document.querySelectorAll('.cell-edit-input').forEach(input => {
+          input.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.index);
+            const field = e.target.dataset.field;
+            const val = e.target.value;
+            
+            if (field === 'amount') {
+              state.chitData[idx].amount = val === '' ? 0 : (Number(val) || 0);
+            } else if (field === 'prize') {
+              state.chitData[idx].prize = val === 'Company' ? 'Company' : (val === '' ? 0 : (Number(val) || 0));
+            }
+            updateLiveCalculations();
+          });
+        });
+      }
+
+      // Update Footers: Totals and Net Profit (Blue)
+      const netProfit1 = finalPrize1 - totalPaid1;
+      const netProfitN = finalPrizeN - totalPaidN;
+
+      DOM.footTotal1.textContent = totalPaid1;
+      DOM.footTotalN.textContent = totalPaidN;
+      DOM.footProfit1.textContent = netProfit1;
+      DOM.footProfitN.textContent = netProfitN;
+
+      DOM.footProfitPct1.innerHTML = renderProfitPercentage(finalPrize1, totalPaid1);
+      DOM.footProfitPctN.innerHTML = renderProfitPercentage(finalPrizeN, totalPaidN);
+    }
+
+    // In-place live calculations to preserve cursor & input focus during typing
+    function updateLiveCalculations() {
+      const data = calculateSchedule();
+      if (!data) return;
+
+      const { schedule, totalPaid1, totalPaidN } = data;
+
+      schedule.forEach((row, idx) => {
+        const rowEl = document.getElementById(`row-${idx}`);
+        if (!rowEl) return;
+
+        const profit1El = rowEl.querySelector('.col-profit-1');
+        const amountNEl = rowEl.querySelector('.col-amount-n');
+        const prizeNEl = rowEl.querySelector('.col-prize-n');
+        const profitNEl = rowEl.querySelector('.col-profit-n');
+
+        if (profit1El) profit1El.innerHTML = renderProfitPercentage(row.prize1, totalPaid1);
+        if (amountNEl) amountNEl.textContent = row.amountN;
+        if (prizeNEl) prizeNEl.textContent = row.prizeN;
+        if (profitNEl) profitNEl.innerHTML = renderProfitPercentage(row.prizeN, totalPaidN);
+
+        if (row.isGroupStart) {
+          const msum1El = document.getElementById(`mgroup-1-${row.group.key}`);
+          const msumNEl = document.getElementById(`mgroup-n-${row.group.key}`);
+          if (msum1El) msum1El.textContent = row.group.sum1;
+          if (msumNEl) msumNEl.textContent = row.group.sumN;
+        }
+      });
+
+      const finalRow = schedule[schedule.length - 1];
+      const finalPrize1 = typeof finalRow.prize1 === 'number' ? finalRow.prize1 : 0;
+      const finalPrizeN = typeof finalRow.prizeN === 'number' ? finalRow.prizeN : 0;
+
+      const netProfit1 = finalPrize1 - totalPaid1;
+      const netProfitN = finalPrizeN - totalPaidN;
+
+      DOM.footTotal1.textContent = totalPaid1;
+      DOM.footTotalN.textContent = totalPaidN;
+      DOM.footProfit1.textContent = netProfit1;
+      DOM.footProfitN.textContent = netProfitN;
+
+      DOM.footProfitPct1.innerHTML = renderProfitPercentage(finalPrize1, totalPaid1);
+      DOM.footProfitPctN.innerHTML = renderProfitPercentage(finalPrizeN, totalPaidN);
+    }
+
+    // Event Listeners
+    DOM.startDateInput.addEventListener('change', (e) => {
+      state.startDate = e.target.value;
+      render();
+      if (state.startDate) {
+        showToast('Schedule generated for ' + state.startDate);
+      }
+    });
+
+    DOM.decChitsBtn.addEventListener('click', () => {
+      if (state.numChits > 1) {
+        state.numChits--;
+        render();
+      }
+    });
+
+    DOM.incChitsBtn.addEventListener('click', () => {
+      state.numChits++;
+      render();
+    });
+
+    // Edit Table Toggle Handler
+    DOM.editToggleBtn.addEventListener('click', () => {
+      if (!state.startDate) return;
+      state.isEditing = !state.isEditing;
+      if (state.isEditing) {
+        DOM.editBtnText.textContent = 'Done Editing';
+        DOM.editIcon.className = 'fa-solid fa-check text-emerald-600';
+        DOM.editToggleBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed text-emerald-900 text-sm font-semibold transition active:scale-95 shadow-sm';
+        showToast('Edit mode enabled: update any Amount or Prize');
+      } else {
+        DOM.editBtnText.textContent = 'Edit Values';
+        DOM.editIcon.className = 'fa-solid fa-pen-to-square text-amber-600';
+        DOM.editToggleBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 text-amber-900 text-sm font-semibold transition active:scale-95 shadow-sm';
+        showToast('Table values saved');
+      }
+      render();
+    });
+
+    // Reset Handler
+    DOM.resetBtn.addEventListener('click', () => {
+      state.startDate = null;
+      state.numChits = 1;
+      state.isEditing = false;
+      state.chitData = JSON.parse(JSON.stringify(BASE_DATA));
+      DOM.editBtnText.textContent = 'Edit Values';
+      DOM.editIcon.className = 'fa-solid fa-pen-to-square text-amber-600';
+      DOM.editToggleBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 text-amber-900 text-sm font-semibold transition active:scale-95 shadow-sm';
+      DOM.editToggleBtn.disabled = true;
+      DOM.startDateInput.value = '';
+      DOM.numChitsInput.value = '1';
+      render();
+      showToast('Reset to initial state');
+    });
+
+    // CSV Export Handler
+    DOM.exportCsvBtn.addEventListener('click', () => {
+      const data = calculateSchedule();
+      if (!data) return;
+
+      const { schedule, totalPaid1, totalPaidN } = data;
+      let csv = `S No,Day,Amount (1 Chit),Prize (1 Chit),Profit / Loss (1 Chit),Month Total (1 Chit),Month Total (${state.numChits} Chits),Amount (${state.numChits} Chits),Prize (${state.numChits} Chits),Profit / Loss (${state.numChits} Chits)\n`;
+
+      schedule.forEach(row => {
+        let p1 = typeof row.prize1 === 'number' ? `${row.prize1 - totalPaid1} (${(((row.prize1 - totalPaid1) / totalPaid1) * 100).toFixed(2)}%)` : '—';
+        let pN = typeof row.prizeN === 'number' ? `${row.prizeN - totalPaidN} (${(((row.prizeN - totalPaidN) / totalPaidN) * 100).toFixed(2)}%)` : '—';
+        
+        csv += `${row.sNo},${row.dateStr},${row.amount1},${row.prize1},"${p1}",${row.isGroupStart ? row.group.sum1 : ''},${row.isGroupStart ? row.group.sumN : ''},${row.amountN},${row.prizeN},"${pN}"\n`;
+      });
+
+      csv += `\n,,${totalPaid1},,,,${totalPaidN},,\n`;
+      csv += `Profit,,${data.schedule[19].prize1 - totalPaid1},,,,${data.schedule[19].prizeN - totalPaidN},,\n`;
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Chit_Fund_Schedule_${state.numChits}Chits.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('CSV downloaded successfully!');
+    });
+
+    // Initial render call
+    render();
+  </script>
+</body>
+</html>
