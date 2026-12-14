@@ -8,164 +8,77 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.SecureRandom;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
 
 import javax.imageio.ImageIO;
-import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.Consumes;
 import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.Response;
 
-import com.bct.HOS.App.utils.DBConnector;
-
 @Path("/v1")
 public class captchaServices {
 
-	private Connection conn = null;
-	private DBConnector dbc = null;
-	private String schema = null;
+    static {
+        System.setProperty("java.awt.headless", "true");
+    }
 
-	public captchaServices() {
-		dbc = new DBConnector();
-		conn = dbc.getConnection();
-		schema = dbc.getSchema();
-	}
+    @POST
+    @Produces("image/png")
+    @Path("/getCaptcha")
+    public Response getCaptcha(@Context HttpServletRequest request) throws IOException {
 
-//    @POST
-//    @Path("/getCaptcha")
-//    @Consumes("*/*")
-//    @Produces("image/png")
+        String captchaText = generateCaptcha(6);
+        request.getSession(true).setAttribute("captcha", captchaText);
 
-	@POST
-	@Consumes({ "application/json" })
-	@Produces("image/png")
-	@Path("/getCaptcha")
-	public void getCaptcha(@Context HttpServletRequest request, @Context HttpServletResponse response)
-			throws IOException, SQLException {
+        int width = 160;
+        int height = 50;
 
-//		System.out.println("ENTERED CAPTCA METHOD");
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, width, height);
 
-//		String captchaText = generateCaptcha(6);
-//
-//		request.getSession().setAttribute("captcha", captchaText);
-		
-		System.out.println("STEP 1: ENTERED CAPTCHA METHOD");
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 28));
+            g.setColor(Color.BLACK);
+            g.drawString(captchaText, 15, 35);
+        } finally {
+            g.dispose();
+        }
 
-		String captchaText = generateCaptcha(6);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        boolean imageCreated = ImageIO.write(image, "png", baos);
+        byte[] imageBytes = baos.toByteArray();
 
-		System.out.println("STEP 2: CAPTCHA GENERATED: " + captchaText);
+        if (!imageCreated || imageBytes.length == 0) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity("Failed to generate captcha PNG")
+                    .type("text/plain")
+                    .build();
+        }
 
-		request.getSession().setAttribute("captcha", captchaText);
+        return Response.ok(imageBytes, "image/png")
+                .header("Cache-Control", "no-store, no-cache, must-revalidate")
+                .header("Pragma", "no-cache")
+                .header("Expires", 0)
+                .header("Content-Length", imageBytes.length)
+                .build();
+    }
 
-		System.out.println("STEP 3: CAPTCHA SAVED IN SESSION");
+    private String generateCaptcha(int length) {
 
-//       the above line is for incase we need to save capcha in session means we can use this 
+        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-//        String sql = "INSERT INTO "+schema+".CAPTCHA_DETAILS "
-//                + "(CAPTCHA_TEXT, CREATED_DATE, IS_USED) "
-//                + "VALUES (?, ?, CURRENT_TIMESTAMP, ?)";
-//
-//     PreparedStatement ps = conn.prepareStatement(sql);
-//
-//     ps.setString(1, captchaText);
-//     ps.setString(2, "N");
-//
-//     int result = ps.executeUpdate();
-//
-//     if (result > 0) {
-//         System.out.println("CAPTCHA inserted successfully");
-//     }
+        SecureRandom random = new SecureRandom();
 
-		int width = 160;
-		int height = 50;
+        StringBuilder captcha = new StringBuilder();
 
-		System.out.println("STEP 4: STARTING IMAGE CREATION");
-		
-		BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-		
-		System.out.println("STEP 5: IMAGE CREATED");
+        for (int i = 0; i < length; i++) {
+            captcha.append(chars.charAt(random.nextInt(chars.length())));
+        }
 
-		Graphics2D g = image.createGraphics();
-		System.out.println("STEP 5.1");
-		g.setColor(Color.WHITE);
-		System.out.println("STEP 5.2");
-		g.fillRect(0, 0, width, height);
-		System.out.println("STEP 5.3");
-
-		g.setFont(new Font("Arial", Font.BOLD, 28));
-		System.out.println("STEP 5.4");
-		g.setColor(Color.BLACK);
-		System.out.println("STEP 5.5");
-//		g.drawString(captchaText, 15, 35);
-		
-		try {
-		    System.out.println("BEFORE DRAWSTRING");
-
-		    g.drawString(captchaText, 15, 35);
-
-		    System.out.println("AFTER DRAWSTRING");
-
-		} catch (Throwable e) {
-		    e.printStackTrace();
-		}
-		
-		System.out.println("STEP 5.6");
-
-		g.dispose();
-
-		System.out.println("STEP 6: GRAPHICS COMPLETED");
-// Generate PNG in memory
-		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-		boolean imageCreated = ImageIO.write(image, "png", baos);
-
-		System.out.println("STEP 7: PNG WRITER RESULT: " + imageCreated);
-		
-		byte[] imageBytes = baos.toByteArray();
-		
-
-		System.out.println("PNG size: " + imageBytes.length);
-
-		System.out.println("PNG signature: " +
-		        String.format("%02X %02X %02X %02X %02X %02X %02X %02X",
-		        imageBytes[0], imageBytes[1], imageBytes[2], imageBytes[3],
-		        imageBytes[4], imageBytes[5], imageBytes[6], imageBytes[7]));
-				
-		response.reset();
-
-		response.setStatus(HttpServletResponse.SC_OK);
-		response.setContentType("image/png");
-		response.setHeader("Cache-Control","no-store, no-cache, must-revalidate");
-		response.setHeader("Pragma", "no-cache");
-		response.setDateHeader("Expires", 0);
-		response.setContentLength(imageBytes.length);
-
-		ServletOutputStream outputStream = response.getOutputStream();
-
-		outputStream.write(imageBytes);
-		outputStream.flush();
-
-	}
-
-	private String generateCaptcha(int length) {
-
-		String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-		SecureRandom random = new SecureRandom();
-
-		StringBuilder captcha = new StringBuilder();
-
-		for (int i = 0; i < length; i++) {
-			captcha.append(chars.charAt(random.nextInt(chars.length())));
-		}
-
-		return captcha.toString();
-	}
+        return captcha.toString();
+    }
 }
